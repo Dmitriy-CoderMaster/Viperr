@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PARTICLE FIELD</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Syne+Mono&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #040408;
+    overflow: hidden;
+    font-family: 'Space Grotesk', sans-serif;
+    color: #e0e0ff;
+  }
+
+  canvas { display: block; }
+
+  /* UI OVERLAY */
+  .ui {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* TOP */
+  .top-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 28px 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  .title {
+    font-family: 'Syne Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: rgba(180,180,255,0.5);
+  }
+
+  .title strong {
+    display: block;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+    color: rgba(220,220,255,0.9);
+    margin-bottom: 4px;
+  }
+
+  .stats {
+    text-align: right;
+    font-family: 'Syne Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: rgba(180,180,255,0.4);
+    line-height: 2;
+  }
+
+  .stats span {
+    color: rgba(150,150,255,0.8);
+  }
+
+  /* CONTROLS */
+  .controls {
+    position: absolute;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    pointer-events: all;
+    align-items: center;
+  }
+
+  .btn {
+    padding: 10px 24px;
+    border: 1px solid rgba(180,180,255,0.2);
+    background: rgba(10,10,30,0.8);
+    color: rgba(200,200,255,0.8);
+    font-family: 'Syne Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s;
+    backdrop-filter: blur(10px);
+  }
+
+  .btn:hover {
+    background: rgba(100,100,255,0.15);
+    border-color: rgba(180,180,255,0.5);
+    color: #fff;
+  }
+
+  .btn.active {
+    background: rgba(100,100,255,0.25);
+    border-color: rgba(180,180,255,0.8);
+    color: #fff;
+  }
+
+  .separator {
+    width: 1px;
+    height: 24px;
+    background: rgba(180,180,255,0.2);
+  }
+
+  /* SIDE PANEL */
+  .side-panel {
+    position: absolute;
+    right: 32px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    pointer-events: all;
+  }
+
+  .knob-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .knob-label {
+    font-family: 'Syne Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: rgba(180,180,255,0.4);
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .knob-value {
+    font-family: 'Syne Mono', monospace;
+    font-size: 11px;
+    color: rgba(200,200,255,0.8);
+    text-align: center;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 80px;
+    height: 2px;
+    background: rgba(180,180,255,0.2);
+    outline: none;
+    border-radius: 1px;
+    transform: rotate(-90deg);
+    margin: 32px 0;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: rgba(180,180,255,0.8);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    background: #fff;
+  }
+
+  /* CORNER CROSSHAIR */
+  .crosshair {
+    position: absolute;
+    width: 20px; height: 20px;
+    opacity: 0.3;
+  }
+
+  .crosshair::before, .crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(180,180,255,0.6);
+  }
+
+  .crosshair::before { top: 0; left: 50%; width: 1px; height: 100%; transform: translateX(-50%); }
+  .crosshair::after { top: 50%; left: 0; width: 100%; height: 1px; transform: translateY(-50%); }
+
+  .crosshair.tl { top: 40px; left: 40px; }
+  .crosshair.tr { top: 40px; right: 40px; }
+  .crosshair.bl { bottom: 40px; left: 40px; }
+  .crosshair.br { bottom: 40px; right: 40px; }
+
+  /* HINT */
+  .hint {
+    position: absolute;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Syne Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: rgba(180,180,255,0.25);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="ui">
+  <div class="top-bar">
+    <div class="title">
+      <strong>PARTICLE FIELD</strong>
+      Interactive Physics Simulation
+    </div>
+    <div class="stats">
+      PARTICLES <span id="stat-count">0</span><br>
+      FPS <span id="stat-fps">60</span><br>
+      MODE <span id="stat-mode">GRAVITY</span>
+    </div>
+  </div>
+
+  <div class="crosshair tl"></div>
+  <div class="crosshair tr"></div>
+  <div class="crosshair bl"></div>
+  <div class="crosshair br"></div>
+
+  <div class="side-panel">
+    <div class="knob-group">
+      <div class="knob-label">Speed</div>
+      <input type="range" id="speed-slider" min="0.1" max="3" step="0.1" value="1">
+      <div class="knob-value" id="speed-val">1.0</div>
+    </div>
+    <div class="knob-group">
+      <div class="knob-label">Count</div>
+      <input type="range" id="count-slider" min="50" max="500" step="10" value="200">
+      <div class="knob-value" id="count-val">200</div>
+    </div>
+    <div class="knob-group">
+      <div class="knob-label">Size</div>
+      <input type="range" id="size-slider" min="1" max="6" step="0.5" value="2.5">
+      <div class="knob-value" id="size-val">2.5</div>
+    </div>
+  </div>
+
+  <p class="hint">Click to attract · Right click to repel · Drag to paint</p>
+
+  <div class="controls">
+    <button class="btn active" onclick="setMode('gravity')" id="btn-gravity">Gravity</button>
+    <button class="btn" onclick="setMode('orbit')" id="btn-orbit">Orbit</button>
+    <button class="btn" onclick="setMode('explosion')" id="btn-explosion">Explode</button>
+    <button class="btn" onclick="setMode('web')" id="btn-web">Web</button>
+    <div class="separator"></div>
+    <button class="btn" onclick="changeColor()">Color</button>
+    <button class="btn" onclick="clearParticles()">Clear</button>
+    <button class="btn" onclick="spawnBurst()">Burst</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+});
+
+// State
+let particles = [];
+let mouse = { x: W/2, y: H/2, down: false, right: false };
+let mode = 'gravity';
+let speedMult = 1;
+let targetCount = 200;
+let particleSize = 2.5;
+let frameCount = 0;
+let lastFps = performance.now();
+let fps = 60;
+
+const PALETTES = [
+  [[100, 100, 255], [180, 100, 255], [100, 200, 255]],   // blue/purple
+  [[255, 100, 100], [255, 180, 80], [255, 60, 160]],       // warm
+  [[80, 255, 160], [80, 255, 255], [100, 200, 80]],         // neon green
+  [[255, 255, 100], [255, 200, 50], [200, 255, 100]],       // gold
+  [[255, 100, 200], [200, 100, 255], [100, 200, 255]],      // pastel mix
+];
+let paletteIdx = 0;
+
+function randColor() {
+  const pal = PALETTES[paletteIdx];
+  const c = pal[Math.floor(Math.random() * pal.length)];
+  return `rgba(${c[0]}, ${c[1]}, ${c[2]}, `;
+}
+
+class Particle {
+  constructor(x, y) {
+    this.x = x ?? Math.random() * W;
+    this.y = y ?? Math.random() * H;
+    this.vx = (Math.random() - 0.5) * 2;
+    this.vy = (Math.random() - 0.5) * 2;
+    this.life = 1;
+    this.decay = 0.0003 + Math.random() * 0.001;
+    this.size = particleSize * (0.5 + Math.random() * 1);
+    this.color = randColor();
+    this.mass = 0.5 + Math.random();
+    this.orbitAngle = Math.random() * Math.PI * 2;
+    this.orbitSpeed = (Math.random() - 0.5) * 0.03;
+    this.orbitRadius = 50 + Math.random() * 200;
+  }
+
+  update() {
+    const dx = mouse.x - this.x;
+    const dy = mouse.y - this.y;
+    const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+    const force = Math.min(200, 5000 / (dist * dist));
+
+    if (mode === 'gravity') {
+      const dir = mouse.down ? 1 : (mouse.right ? -1 : 0);
+      if (dir !== 0) {
+        this.vx += (dx / dist) * force * 0.015 * dir * speedMult;
+        this.vy += (dy / dist) * force * 0.015 * dir * speedMult;
+      }
+      this.vx *= 0.98;
+      this.vy *= 0.98;
+
+    } else if (mode === 'orbit') {
+      this.orbitAngle += this.orbitSpeed * speedMult;
+      const tx = mouse.x + Math.cos(this.orbitAngle) * this.orbitRadius;
+      const ty = mouse.y + Math.sin(this.orbitAngle) * this.orbitRadius;
+      this.vx += (tx - this.x) * 0.02 * speedMult;
+      this.vy += (ty - this.y) * 0.02 * speedMult;
+      this.vx *= 0.9;
+      this.vy *= 0.9;
+
+    } else if (mode === 'explosion') {
+      if (dist < 150) {
+        this.vx -= (dx / dist) * 3 * speedMult;
+        this.vy -= (dy / dist) * 3 * speedMult;
+      }
+      this.vx *= 0.95;
+      this.vy *= 0.95;
+
+    } else if (mode === 'web') {
+      // connect to nearby particles, minimal movement
+      if (mouse.down) {
+        this.vx += (dx / dist) * force * 0.01 * speedMult;
+        this.vy += (dy / dist) * force * 0.01 * speedMult;
+      }
+      this.vx *= 0.92;
+      this.vy *= 0.92;
+    }
+
+    this.x += this.vx * speedMult;
+    this.y += this.vy * speedMult;
+
+    // Bounce
+    if (this.x < 0) { this.x = 0; this.vx *= -0.7; }
+    if (this.x > W) { this.x = W; this.vx *= -0.7; }
+    if (this.y < 0) { this.y = 0; this.vy *= -0.7; }
+    if (this.y > H) { this.y = H; this.vy *= -0.7; }
+
+    this.life -= this.decay;
+  }
+
+  draw() {
+    const a = Math.max(0, this.life);
+    const speed = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+    const glow = Math.min(1, speed * 0.15);
+
+    ctx.save();
+    ctx.globalAlpha = a;
+
+    // Glow
+    if (glow > 0.1) {
+      const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 4);
+      grad.addColorStop(0, this.color + '0.3)');
+      grad.addColorStop(1, this.color + '0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size * 4, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = this.color + `${a})`;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function spawnParticles(n = targetCount) {
+  while (particles.length < n) {
+    particles.push(new Particle());
+  }
+}
+
+function clearParticles() {
+  particles = [];
+}
+
+function spawnBurst() {
+  for (let i = 0; i < 80; i++) {
+    const angle = (i / 80) * Math.PI * 2;
+    const p = new Particle(mouse.x, mouse.y);
+    p.vx = Math.cos(angle) * (3 + Math.random() * 5);
+    p.vy = Math.sin(angle) * (3 + Math.random() * 5);
+    p.decay = 0.005 + Math.random() * 0.01;
+    particles.push(p);
+  }
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + m)?.classList.add('active');
+  document.getElementById('stat-mode').textContent = m.toUpperCase();
+}
+
+function changeColor() {
+  paletteIdx = (paletteIdx + 1) % PALETTES.length;
+  particles.forEach(p => p.color = randColor());
+}
+
+// Draw web connections
+function drawConnections() {
+  if (mode !== 'web') return;
+  ctx.save();
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const d = Math.sqrt(dx*dx + dy*dy);
+      if (d < 80) {
+        const a = (1 - d/80) * 0.4;
+        ctx.strokeStyle = `rgba(150, 150, 255, ${a})`;
+        ctx.lineWidth = (1 - d/80) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// Draw mouse aura
+function drawMouseAura() {
+  const r = mouse.down ? 60 : (mouse.right ? 80 : 40);
+  const col = mouse.down ? '100,180,255' : (mouse.right ? '255,100,100' : '150,150,255');
+  const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, r);
+  grad.addColorStop(0, `rgba(${col}, 0.12)`);
+  grad.addColorStop(1, `rgba(${col}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(mouse.x, mouse.y, r, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.strokeStyle = `rgba(${col}, 0.3)`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(mouse.x, mouse.y, r, 0, Math.PI*2);
+  ctx.stroke();
+}
+
+function loop() {
+  ctx.fillStyle = 'rgba(4, 4, 8, 0.18)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Maintain target count
+  while (particles.length < targetCount) particles.push(new Particle());
+
+  // Remove dead
+  particles = particles.filter(p => p.life > 0);
+
+  drawMouseAura();
+  drawConnections();
+
+  particles.forEach(p => { p.update(); p.draw(); });
+
+  // FPS
+  frameCount++;
+  const now = performance.now();
+  if (now - lastFps > 500) {
+    fps = Math.round(frameCount / ((now - lastFps) / 1000));
+    frameCount = 0;
+    lastFps = now;
+    document.getElementById('stat-fps').textContent = fps;
+    document.getElementById('stat-count').textContent = particles.length;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// Events
+canvas.addEventListener('mousemove', e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  if (mouse.down && Math.random() > 0.7) {
+    const p = new Particle(mouse.x + (Math.random()-0.5)*10, mouse.y + (Math.random()-0.5)*10);
+    p.decay = 0.01;
+    particles.push(p);
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0) mouse.down = true;
+  if (e.button === 2) mouse.right = true;
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (e.button === 0) mouse.down = false;
+  if (e.button === 2) mouse.right = false;
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('dblclick', spawnBurst);
+
+// Sliders
+document.getElementById('speed-slider').addEventListener('input', e => {
+  speedMult = parseFloat(e.target.value);
+  document.getElementById('speed-val').textContent = speedMult.toFixed(1);
+});
+
+document.getElementById('count-slider').addEventListener('input', e => {
+  targetCount = parseInt(e.target.value);
+  document.getElementById('count-val').textContent = targetCount;
+});
+
+document.getElementById('size-slider').addEventListener('input', e => {
+  particleSize = parseFloat(e.target.value);
+  document.getElementById('size-val').textContent = particleSize;
+  particles.forEach(p => p.size = particleSize * (0.5 + Math.random()));
+});
+
+// Init
+spawnParticles(200);
+loop();
+</script>
+</body>
+</html>
